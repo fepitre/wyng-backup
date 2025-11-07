@@ -3360,17 +3360,16 @@ def prepare_snapshots_lvm(storage, aset, datavols, monitor_only, other_vols={}):
                        storage=None if datavol in other_vols else storage)
 
         # 'mapfile' is the deltamap file, snap1 holds vol state between send/monitor ops
-        l_vol = lvols[datavol]   ; snap1, snap2 = l_vol.snap1, l_vol.snap2
         vol   = aset.vols[datavol]    ; mapfile = vol.mapfile()
         if vol.aliastype == "import_other":   continue
-
         if datavol in other_vols:
             if not ArchiveVolume.mdvol_chk.match(datavol):
                 print("  Queuing full scan of import '%s'" % datavol)
             vol.alias, vol.aliastype = other_vols[datavol], "import_other"
             continue
 
-        elif lvols[snap1].is_arch_member() == "false":
+        l_vol = lvols[datavol]    ; snap1, snap2 = l_vol.snap1, l_vol.snap2
+        if lvols[snap1].is_arch_member() == "false":
             if opts.remap:
                 lvols[snap1].delete()
             else:
@@ -5546,7 +5545,7 @@ def cleanup():
 
 # Constants / Globals
 prog_name        = "wyng"
-prog_version     = "0.8 rc4"      ; prog_date = "20251028"
+prog_version     = "0.8 (fix08)"      ; prog_date = "20251105"
 prog_info        = ("Backup logical volumes and disk images.",
                     "License: GPLv3 (see 'LICENSE' file)"
                     "\nWebsite: https://codeberg.org/tasket/wyng-backup")

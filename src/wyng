@@ -4470,6 +4470,8 @@ def autoprune(vol, needed_space=0, apmode="off", include=set(), allvols=False):
         return dtdate(int(sesdate[2:6]),int(sesdate[6:8]),int(sesdate[8:10]))
 
     if len(vol.sesnames) < 2:   return 0, ""
+    sessions  = sorted(aset.get_global_ap_ses())
+    if len(sessions) < 2:       return 0, ""
 
     today = dtdate.today()
     if (apdays := vol.archive.apdays or "0:62:1:2") and all(map(is_num, tup := apdays.split(":"))):
@@ -4487,7 +4489,6 @@ def autoprune(vol, needed_space=0, apmode="off", include=set(), allvols=False):
 
     datavol   = vol.name                      ; dest    = vol.archive.dest
     apmode    = apmode.lower()                ; exclude = set()    ; marked  = 0
-    sessions  = sorted(aset.get_global_ap_ses())
     startdate = to_date(sessions[0])          ; nthresh = 3 if apmode == "on" else 0
     enddate   = min(to_date(sessions[-2]), today-thin_days) if len(sessions) > 2 else 0
 
@@ -5545,7 +5546,7 @@ def cleanup():
 
 # Constants / Globals
 prog_name        = "wyng"
-prog_version     = "0.8 (fix08)"      ; prog_date = "20251105"
+prog_version     = "0.8 (fix08)"      ; prog_date = "20251107"
 prog_info        = ("Backup logical volumes and disk images.",
                     "License: GPLv3 (see 'LICENSE' file)"
                     "\nWebsite: https://codeberg.org/tasket/wyng-backup")

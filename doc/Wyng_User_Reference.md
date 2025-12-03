@@ -23,13 +23,7 @@ untrusted data in guest file systems to bolster container-based security.
 
 ### Status
 
-<table style="border-style:none; padding:0px;">
-    <tr vertical-align="center" style="border-style:none;">
-        <td align="center" style="border-style:none; width:50px"><img src="../media/info1.svg" height=42 /></td>
-        <td style="border-style:none;"><b>Notice: Wyng project has moved to <a href="https://codeberg.org/tasket/wyng-backup">Codeberg.org!</b></a></td>
-</tr></table>
-
-Release candidate with a range of features including:
+Version 0.8 release with a range of features including:
 
  - Incremental backups of Linux logical volumes from Btrfs and Thin-provisioned LVM
 
@@ -45,7 +39,7 @@ Release candidate with a range of features including:
 
  - Marking and selecting archived snapshots with user-defined tags
 
-Version 0.8 major enhancements:
+Major enhancements:
 
  - Reflink local storage support
 
@@ -347,7 +341,9 @@ This rule in /etc/cron.d runs `monitor` every 20 minutes:
 
 Compare a local volume snapshot with the archive and report any differences.
 This is useful for diagnostics and can also be useful after a verification
-error has occurred.  Passing `--quick` will cause `diff` to make a local-only check, comparing the archived volume's hashes with the local snapshot instead of retrieving volume data from the archive.
+error has occurred.
+
+Passing `--quick` will cause `diff` to make a local-only check, comparing the archived volume's hashes with the local snapshot instead of retrieving volume data from the archive. In some cases this can report a false-positive so if quick diff reports a hash mismatch then a regular diff should be run afterward.
 
 
 #### add

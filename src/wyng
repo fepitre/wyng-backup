@@ -2358,7 +2358,7 @@ def arch_check(storage, aset, vol_list=None, startup=False, upgrade=False):
         if startup:   continue
 
         try:
-            vol.sessions[vol.last].check_full_manifest()
+            if vol.sessions:   vol.sessions[vol.last].check_full_manifest()
         except Exception as e:
             err_out(repr(e))    ; error_cache.append(vol.name)
 
@@ -3287,6 +3287,13 @@ def update_dest(arch, pathlist=[], volumes=[], sessions=[], ext="", delete=False
 def fetch_file_blobs(recv_list, recv_dir, dest, ext="", skip0=False, skip_exists=False,
                      verifier=None):
 
+    def read_error(msg):
+        if (rc := recvp.poll()) is not None:
+            e = SPr.CalledProcessError(cmd=recvp.args, returncode=rc)
+            e.add_note("Helper terminated early.")    ; raise e
+        else:
+            raise ValueError(msg)
+
     if debug:   print(f"Fetch requested to {recv_dir}:", recv_list)
     magic = dest.magic    ; exists = os.path.exists
     recv_list = [(x,y) for x,y in recv_list if not skip_exists or not exists(recv_dir+"/"+x)]
@@ -3302,27 +3309,26 @@ def fetch_file_blobs(recv_list, recv_dir, dest, ext="", skip0=False, skip_exists
 
     for fname, fsz in list(recv_list):
         if debug:   print("Fetch", fname)
-        if rc is not None:   raise RuntimeError("Process terminated early. rc="+repr(rc))
+        if rc is not None:   raise RuntimeError("Helper terminated early. rc="+repr(rc))
         fpath = recv_dir+"/"+fname+ext
         if exists(fpath):   os.remove(fpath)
-        if recvp.stdout.read(3) != magic:   raise ValueError("Bad magic.")
+        if recvp.stdout.read(3) != magic:   read_error("Bad magic.")
         # Read chunk size
-        if len(sizeb := recvp.stdout.read(4)) != 4:   raise ValueError("Bad size field.")
+        if len(sizeb := recvp.stdout.read(4)) != 4:   read_error("Bad size field.")
         untrusted_size = int.from_bytes(sizeb,"big")
         if untrusted_size == 0 and skip0:   continue
         # Check for reasonable size to avoid overflow:
         if not fsz + 2000 >= untrusted_size > 0:
-            raise BufferError(f"Bad file size {untrusted_size}, expected 1-{fsz + 2000} max.\n"
+            read_error(f"Bad file size {untrusted_size}, expected 1-{fsz + 2000} max.\n"
                               f"{fpath} - {skip0}")
 
         # Size is OK.
         size = untrusted_size
         # Read chunk buffer
         untrusted_buf = recvp.stdout.read(size)    ; rc  = recvp.poll()
-        if rc is not None:   raise RuntimeError("Process terminated early. rc="+repr(rc))
         if len(untrusted_buf) != size:
             with open(tmpdir+"/bufdump", "wb") as dump:   dump.write(untrusted_buf)
-            raise BufferError("Got %d bytes, expected %d" % (len(untrusted_buf), size))
+            read_error("Got %d bytes, expected %d" % (len(untrusted_buf), size))
         if verifier:   verifier.auth(untrusted_buf)
 
         os.makedirs(os.path.dirname(fpath), exist_ok=True)
@@ -5045,6 +5051,8 @@ def receive_volume(storage, vol, select_ses="", ses_strict=False, save_path="",
             # No fetch request for diff local; compare file chunk to hash
             volf_seek(addr)    ; localbuf = volf_read(chunksize)
             if b64enc(gethash(compress(localbuf, compresslevel))).decode("ascii") != cksum:
+                err_out(f"\nHash mismatch at {faddr} :: {cksum}"
+                         "\nRe-run diff without --quick option for accurate result.")
                 diff_count += chunksize   ; break
             zero_q = 0    ; continue
         elif diff:
@@ -5546,7 +5554,7 @@ def cleanup():
 
 # Constants / Globals
 prog_name        = "wyng"
-prog_version     = "0.8 (fix08)"      ; prog_date = "20251107"
+prog_version     = "0.8.0"      ; prog_date = "20251201"
 prog_info        = ("Backup logical volumes and disk images.",
                     "License: GPLv3 (see 'LICENSE' file)"
                     "\nWebsite: https://codeberg.org/tasket/wyng-backup")

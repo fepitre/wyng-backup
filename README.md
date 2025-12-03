@@ -23,13 +23,8 @@ untrusted data in guest file systems to bolster container-based security.
 
 ### Status
 
-<table style="border-style:none; padding:0px;">
-    <tr vertical-align="center" style="border-style:none;">
-        <td align="center" style="border-style:none; width:50px"><img src="media/info1.svg" height=42 /></td>
-        <td style="border-style:none;"><b>Notice: Wyng project has moved to <a href="https://codeberg.org/tasket/wyng-backup">Codeberg.org!</b></a></td>
-</tr></table>
 
-Release candidate with a range of features including:
+Version 0.8 release with a range of features including:
 
  - Incremental backups of Linux logical volumes from Btrfs and Thin-provisioned LVM
 
@@ -45,7 +40,7 @@ Release candidate with a range of features including:
 
  - Marking and selecting archived snapshots with user-defined tags
 
-Version 0.8 major enhancements:
+Major enhancements:
 
  - Reflink local storage support
 

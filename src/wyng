@@ -163,7 +163,7 @@ class ArchiveSet:
             agentkeys  = agent_get(dest.agent_name, pass_agent)
 
             # get passphrase if we got no agentkeys
-            if not passphrase and not agentkeys:   passphrase = get_passphrase(cmd=opts.passcmd)
+            if not passphrase and not agentkeys:   passphrase = get_passphrase(cmd=opts.passcmd, passfile=opts.passfile)
             if passphrase:
                 if passphrase == bytes(len(passphrase)):
                     raise AuthenticationError("No authentication input.")
@@ -2107,20 +2107,49 @@ def rel_chmod(fpath, op, mask):
     os.chmod(fpath, (current & ~mask) if op=="-" else (current | mask))
 
 
-def get_passphrase(prompt="Enter passphrase: ", verify=False, cmd=None):
+def get_passphrase(prompt="Enter passphrase: ", verify=False, cmd=None, passfile=None):
+    # Enforce mutual exclusivity
+    if cmd and passfile:
+        raise InputError("Specify only one of passcmd or passfile.")
+
+    passphrase = None
+
+    # passfile mode
+    if passfile:
+        try:
+            if passfile == "-":
+                # read from stdin
+                passphrase = bytearray(sys.stdin.buffer.readline().rstrip(b"\n"))
+            else:
+                with open(passfile, "rb") as f:
+                    passphrase = bytearray(f.read())
+                # allow trailing newline(s) like typical secret files
+                passphrase = passphrase.rstrip(b"\r\n")
+        except OSError as e:
+            raise InputError(f"Cannot read passfile '{passfile}': {e.strerror or e}") from e
+
+    # passcmd mode
     if cmd:
         try:
-            b = bytearray(SPr.check_output(CP.env + " -u LC_ALL " + cmd,
-                                              shell=True, text=False).rstrip(b"\n"))
+            passphrase = bytearray(
+                SPr.check_output(
+                    CP.env + " -u LC_ALL " + cmd,
+                    shell=True,
+                    text=False
+                ).rstrip(b"\n")
+            )
         except SPr.CalledProcessError as e:
             # Handle as error code so pw output does not get logged
-            err_out(f"\nError code {e.returncode} running passcmd: "+cmd)
+            err_out(f"\nError code {e.returncode} running passcmd: " + cmd)
             raise e
 
-        if len(b) < 10:
-            clear_array(b)    ; raise InputError("Passphrase must be 10 or more characters.")
-        return b
+    if passphrase:
+        if len(passphrase) < 10 and not (debug and len(passphrase) > 0):
+            clear_array(passphrase)
+            raise InputError("Passphrase must be 10 or more characters.")
+        return passphrase
 
+    # interactive / stdin fallback
     def getpassinput(prompt):
         if attended:
             return getpass.getpass(prompt)
@@ -2130,14 +2159,21 @@ def get_passphrase(prompt="Enter passphrase: ", verify=False, cmd=None):
 
     attended = sys.stdin.isatty()
     for ii in range(3):
-        passphrase  = bytearray(getpassinput(prompt), encoding="UTF-8")
-        if not verify or len(passphrase) >= 10 or (debug and len(passphrase) > 0):   break
-        err_out("Passphrase must be 10 or more characters.")   ; clear_array(passphrase)
-        if ii == 2 or not attended:   raise InputError("Passphrase required.")
-    if not attended or not verify:   return passphrase
+        passphrase = bytearray(getpassinput(prompt), encoding="UTF-8")
+        if not verify or len(passphrase) >= 10 or (debug and len(passphrase) > 0):
+            break
+        err_out("Passphrase must be 10 or more characters.")
+        clear_array(passphrase)
+        if ii == 2 or not attended:
+            raise InputError("Passphrase required.")
+
+    if not attended or not verify:
+        return passphrase
+
     passphrase2 = bytearray(getpass.getpass("Re-enter passphrase: "), encoding="UTF-8")
     if passphrase != passphrase2:
-        clear_array(passphrase)   ; clear_array(passphrase2)
+        clear_array(passphrase)
+        clear_array(passphrase2)
         raise InputError("Entries do not match.")
     clear_array(passphrase2)
     return passphrase
@@ -2165,7 +2201,7 @@ def arch_init(aset):
             # Security Enh: Possibly use mmap+mlock to store passphrase/key values,
             #               and wipe them from RAM after use.
             passphrase      = get_passphrase(prompt="Enter new encryption passphrase: ",
-                                             verify=True, cmd=opts.passcmd)
+                                             verify=True, cmd=opts.passcmd, passfile=opts.passfile)
             aset.datacrypto = DataCryptography()
             aset.mcrypto    = DataCryptography()
             aset.mcrypto.load(ci_t[1], aset.saltpath, slot=1,
@@ -5642,6 +5678,7 @@ parser_defs = [
                        "help": "Init: set chunk size to N*64kB"}],
  [["--vid"],          {"help": "Reference a volume by ID number (delete)"}],
  [["--passcmd"],      {"help": "Command to fetch auth passphrase"}],
+ [["--passfile"],     {"help": "Read archive passphrase from file"}],
  [["--config"],       {"help": "Use alternate config .ini file"}],
  [["--meta-dir"],     {"dest": "metadir", "default": "", "help": "Use alternate metadata path"}],
  [["--meta-reduce"],  {"default": "on:3000", "help": "Metadata retention policy (see doc)"}],
